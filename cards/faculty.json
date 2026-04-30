@@ -64,28 +64,28 @@
     {
       "id": "fatigue",
       "display_name": "Fatigue",
-      "abilities": [ "fleeting" ],
       "style": {
-        "color": [ "#3a3a4a", "#2a2a3a", "#8888aa", "#8B2020", "#4caf6f" ],
+        "color": [ "#3a3a4a", "#2a2a3a", "#8888aa" ],
         "progress_direction": "ltr"
       },
       "aspects": {
-        "body":   1,
-        "corpus": 1
+        "body":     1,
+        "corpus":   1,
+        "fleeting": 1
       }
     },
     {
       "id": "vigor",
       "display_name": "Vigor",
       "title_on_bottom": false,
-      "abilities": [ "fleeting" ],
       "style": {
         "color": [ "#E67E7E", "#ecd6aa", "#0b1426", "#4caf6f", "#8B2020" ],
         "progress_direction": "ltr"
       },
       "aspects": {
-        "body":   2,
-        "corpus": 2
+        "body":     2,
+        "corpus":   2,
+        "fleeting": 1
       }
     }
   ]

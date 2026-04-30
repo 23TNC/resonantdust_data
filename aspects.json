@@ -50,5 +50,11 @@
     "craft":   "Making, building, fabrication",
     "explore": "Discovery, movement, scouting",
     "quality": "Refinement, excellence, purity"
+  },
+
+  "states": {
+    "_comment": "Transient or persistent card states",
+    "fleeting": "Temporary — expires after a duration",
+    "memory":   "Retained knowledge or experience"
   }
 }
