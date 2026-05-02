@@ -1,5 +1,5 @@
 {
-  "card_type": 2,
+  "card_type": 5,
   "cards": [
     {
       "id": "corpus",
@@ -65,7 +65,7 @@
       "id": "fatigue",
       "display_name": "Fatigue",
       "style": {
-        "color": [ "#3a3a4a", "#2a2a3a", "#8888aa" ],
+        "color": [ "#3a3a4a", "#2a2a3a", "#0b1426" ],
         "progress_direction": "ltr"
       },
       "aspects": {
