@@ -1,90 +1,79 @@
-# AGENT.md
+# data/
 
-## Purpose
-Static/local game data: card definitions and recipe definitions loaded by the TypeScript client at startup.
+Shared game data — JSON files read by **both** the SpacetimeDB server (Rust)
+and the pixijs client (TypeScript). Anything that defines what cards are,
+which recipes exist, or what aspects mean lives here.
 
-## Directory layout
+## Build pipeline
 
-    data/cards/      — card definition JSON files (discipline, faculty, requisites, revery, soul, tile)
-    data/recipes/    — recipe definition JSON files (basic.json, etc.)
-    data/aspects.json — master list of all aspect names and descriptions
-    data/flags.json  — card flag definitions
-    data/bootstrap/  — server bootstrap data (not client-facing)
+Two consumers, two delivery mechanisms — both view the same files:
 
-## Card definitions
-Loaded by `bootstrapCardDefinitions()` via `pixijs/src/definitions/CardDefinitions.ts`.
-Each card has: `id`, `card_type`, `category`, `definition_id`, `name`, `description`, optional `aspects`, style fields.
-Packed into `packed_definition` u16: `[card_type:u4][category:u4][definition_id:u8]`.
+- **Server**: [`spacetime/compose.yml`](../spacetime/compose.yml) mounts
+  `../data` (this directory) at `/workspace/server/spacetimedb/data` inside
+  the build container. The Rust module embeds files at compile time via
+  `include_str!("../data/...")` — see
+  [`spacetime/server/spacetimedb/src/definitions.rs`](../spacetime/server/spacetimedb/src/definitions.rs).
+  For host-side `cargo` builds (outside the container), create a symlink at
+  `spacetime/server/spacetimedb/data` → `../../../data` so the same paths
+  resolve.
+- **Client**: this directory is symlinked into the pixijs project so the
+  client reads the same JSON at runtime.
 
-## Recipe definitions
-Loaded by `bootstrapRecipeDefinitions()` via `pixijs/src/definitions/RecipeDefinitions.ts`.
-Files in `data/recipes/` are loaded in alphabetical order; recipe `index` values (u16, used on the wire in `Action.recipe`) are assigned globally across files in that order.
+A change to any file here ships to both halves. They MUST agree on schema.
 
-**Recipe fields:** `id` (string), `type`, `tile?`, `catalysts?`, `reagents?`, `products?`, `style?`, `duration`
+## Files
 
-**Recipe types:** `top_stack`, `bottom_stack`, `both_stack`, `on_create`, `explicit`
+| File | Status | Purpose |
+| --- | --- | --- |
+| [`card_types.json`](card_types.json) | live | `card_type` and `card_category` id registry. Authoritative source for the type-name → id mapping baked into `packed_definition`. Visibility / shape rules live in `_rules`. |
+| [`aspects.json`](aspects.json) | live | Aspect catalog — the tags placed on cards (`labor`, `combat`, `fleeting`, …) grouped by domain. Server assigns 1-indexed `AspectId`s in JSON insertion order across groups. |
+| [`cards/*.json`](cards/) | live | Card definitions. See [`cards/AGENT.md`](cards/AGENT.md). |
+| [`recipes/*.json`](recipes/) | live | Recipe definitions. See [`recipes/AGENT.md`](recipes/AGENT.md). |
+| [`flags.json`](flags.json) | **stale** | Documents a `Card.flags u16` field that was consolidated into `micro_zone`'s low 2 bits. The `stack_state` section is still semantically correct but the bit positions and the existence of a separate `flags` field are not. Either rewrite to describe `micro_zone[1..0]` or delete. |
+| [`bootstrap/bootstrap.json`](bootstrap/bootstrap.json) | future | Seed data for server bootstrap (`player1/human` at world (0,0,32)). The Rust server doesn't load this yet; intended for a future `init` reducer. |
 
-### Entity format
+## Conventions across all files
 
-An entity is one of:
+- **Valid JSON, no comments.** JSON-with-comments is not valid JSON. Use
+  `_comment` keys (or `_rules`, `_notes`, etc.) for inline documentation
+  — both the server's `json_id_map` parser and the recipe parser skip
+  any key beginning with `_`.
+- **Type and category names are singular** (`"discipline"`, not
+  `"disciplines"`). The bucket-name field in `cards/*.json` MUST match
+  the key in `card_types.json`'s `types` map exactly (case-sensitive). A
+  silent mismatch causes the bucket to be skipped at registry build with
+  no error — you'll only notice when a card "fails to decode" at runtime.
+- **Reserved keys**: anything beginning with `_` is parser-skipped.
+  `_reserved_*` slots in `card_types.json` reserve numeric ids for future
+  types; they don't register as real types and bucket names like
+  `"_reserved_1"` will never resolve.
+- **1-based external ids, 0 reserved as sentinel.** `definition_id` and
+  `AspectId` are both 1-indexed; a 0 in either context means "no
+  card / no aspect". Don't reorder JSON object keys casually — the
+  position determines the id.
+- **Adding a new file requires updating the loader.** The server can't
+  glob `include_str!`; each new `cards/NN.json` or `recipes/NN.json`
+  needs a corresponding tuple appended to `CARDS_FILES` /
+  `RECIPES_FILES` in [`definitions.rs`](../spacetime/server/spacetimedb/src/definitions.rs).
+  Forgetting this is a "my file isn't loading" first-suspect.
 
-| Form | Meaning |
-|------|---------|
-| `"defId"` | Card id leaf, qty=1 |
-| `["defId", qty]` | Card id leaf with explicit qty — use for card ids |
-| `["aspect", qty]` | Aspect leaf — use for aspect names (keys in `data/aspects.json`) |
-| `[A, [wa, wb], C]` | OR — give A with weight wa, C with weight wb. A and C may be bare strings or entity arrays. Weights default to `[1, 1]` if `[]` is given. |
-| `[A, B]` | AND — both required |
-| `[]` | Empty — always satisfied |
+## Failure modes
 
-The OR vs leaf distinction is determined by the middle element: if `raw[1]` is an array whose elements are all numbers (including `[]`), it is treated as OR weights.  Otherwise `["defId", qty]` is a leaf.
+- **Server**: a malformed file fails the registry build. The server's
+  `OnceLock<Result<…, String>>` cells store the error and every lookup
+  returns it — the module doesn't crash, but recipes/cards just won't
+  resolve. Check the server logs / first-call error message.
+- **Client**: TBD — depends on the pixijs loader's error handling.
+- **Cross-side schema drift**: nothing enforces server and client agree
+  on what they're reading. If you add a field that the server uses but
+  the client doesn't (or vice versa), you'll find out at integration
+  time. Worth a thought before adding fields.
 
-**`catalysts` and `reagents`** are each an **array of entities** (the array itself, not a single entity). An array with one entity is the common case: `["corpus"]` = one corpus card required.
+## Where parsing lives
 
-**`tile`** is a single entity.
-
-### Products
-
-`products` is an object whose keys are targets and values are **arrays of entities**:
-
-```json
-"products": {
-  "owner": [entity, ...],
-  "root":  [entity, ...],
-  "world": [entity, ...]
-}
-```
-
-- `owner` — produced cards go to the action owner's panel.
-- `root` — produced cards go to the root card's panel.
-- `world` — produced cards go to the world (placement TBD).
-
-For OR nodes inside a product entity, `[wa, wb]` are the random-selection weights (wa chance for A, wb chance for C).
-
-### Duration
-
-Fixed seconds: `30`
-
-Conditional list — first match wins:
-```json
-[[20, ["fleeting", 4]], [15, ["fleeting", 3]], 10]
-```
-Each entry is either `[seconds, entity]` (use seconds if entity conditions are met) or a bare `seconds` number (unconditional catch-all).  Always put the bare number last.
-
-**Style:** `["ltr"|"rtl", leftColor, rightColor]` — colors are hex strings or `"default"` (use card's title color).
-
-## Aspects
-`data/aspects.json` is the master catalog of all aspect names in the game. Card definitions reference these names in their `aspects` field.
-
-The recipe matching pool counts **1 per card per aspect key** (not per aspect value). A card with `"corpus": 2` contributes 1 to the `corpus` pool slot, not 2. A recipe requiring `["corpus", 2]` therefore needs two separate corpus cards, not one card with corpus value ≥ 2. This mirrors the server's `build_card_pool`.
-
-## Conventions
-- Keep data files declarative; transformation logic belongs in TypeScript modules, not JSON.
-- Preserve stable `id` values — they are referenced by server reducers, recipe validation, and debug data.
-- Recipe index order is determined by filename sort order; inserting a new file can shift all subsequent indices and break saved server actions.
-- Prefer additive changes; avoid renaming or removing IDs that may already be live in a running server.
-
-## Pitfalls
-- Duplicate `id` values within or across files cause nondeterministic lookup (last-write wins by load order).
-- Changing recipe file sort order or inserting files before existing ones shifts all recipe indices, invalidating live `Action.recipe` values in the server DB.
-- Aspect names in recipe entities must exactly match keys in `data/aspects.json` and the card definition `aspects` fields.
+- Server: [`spacetime/server/spacetimedb/src/definitions.rs`](../spacetime/server/spacetimedb/src/definitions.rs)
+  — `build_aspects`, `build_cards`, `build_recipes`, `parse_entity`,
+  `parse_duration`, `json_id_map`. All `Result`-returning; failures
+  propagate via the registry's stored error.
+- Client: pixijs project (location varies — check the data/ symlink in
+  pixijs).

@@ -1,0 +1,40 @@
+{
+  "discipline": {
+    "default": {
+      "attack": 1,
+      "work": 2,
+      "study": 3
+    }
+  },
+  "faculty": {
+    "default": {
+      "corpus": 1,
+      "aether": 2,
+      "sollertia": 3,
+      "anima": 4,
+      "fatigue": 5,
+      "vigor": 6
+    }
+  },
+  "requisite": {
+    "default": {
+      "log": 1
+    }
+  },
+  "revery": {
+    "default": {
+      "soul": 1
+    }
+  },
+  "soul": {
+    "default": {
+      "human": 1
+    }
+  },
+  "tile": {
+    "default": {
+      "plains": 1,
+      "forest": 2
+    }
+  }
+}
