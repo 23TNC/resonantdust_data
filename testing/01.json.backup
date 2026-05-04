@@ -1,0 +1,112 @@
+[
+  {
+    "type": "stack",
+    "up": [
+      {
+        "id": "tripple_corpus",
+        "slots": [
+            ["corpus"],
+            ["corpus"],
+            ["corpus"]
+        ],
+        "reagents": [1],
+        "duration": 10,
+        "style": ["rtl", "#8B2020", "#4caf6f"]
+      },
+      {
+        "id": "corpus_up_aspect",
+        "slots": [
+            ["corpus", 1],
+            ["corpus"]
+        ],
+        "reagents": [1],
+        "duration": 10,
+        "style": ["rtl", "#8B2020", "#4caf6f"]
+      },
+      {
+        "id": "corpus_up",
+        "slots": [
+            ["corpus"],
+            ["corpus"]
+        ],
+        "reagents": [1],
+        "products": { "inventory": { "root": ["fatigue"] } },
+        "duration": 10,
+        "style": ["rtl", "#8B2020", "#4caf6f"]
+      },
+      {
+        "id": "woodcutting",
+        "slots": [
+            [["labor", 1], [], ["wood", 1]],
+            ["corpus"]
+        ],
+        "reagents": [1],
+        "products": {
+          "inventory": {
+            "root": ["fatigue"],
+            "actor": [["log", [4, 1], "vigor"]]
+          }
+        },
+        "duration": 30,
+        "style": ["ltr", "#ecd6aa", "#9b927d"]
+      },
+      {
+        "id": "despair",
+        "hex": ["despair"],
+        "slots": ["dread"],
+        "products": { "inventory": { "hex": ["dread"] } },
+        "duration": 5,
+        "style": ["cw", "#ecd6aa", "#9b927d"]
+      }
+    ],
+    "down": [
+      {
+        "id": "corpus_down_aspect",
+        "slots": [
+            ["corpus", 1],
+            ["corpus"]
+        ],
+        "reagents": [1],
+        "duration": 10,
+        "style": ["rtl", "#8B2020", "#4caf6f"]
+      },
+      {
+        "id": "corpus_down",
+        "slots": [
+            ["corpus"],
+            ["corpus"]
+        ],
+        "reagents": [1],
+        "products": { "inventory": { "root": ["corpus"] } },
+        "duration": 10,
+        "style": ["rtl", "#8B2020", "#4caf6f"]
+      }
+    ]
+  },
+  {
+    "type": "on_create",
+    "self": [
+      {
+        "id": "fatigue",
+        "root": ["fatigue"],
+        "reagents": [0],
+        "products": { "inventory": { "actor": ["corpus"] } },
+        "duration": 30,
+        "style": ["rtl", "#9b927d", "#ecd6aa"]
+      },
+      {
+        "id": "fleeting",
+        "root": [["fleeting", 1]],
+        "reagents": [0],
+        "duration": 
+        [
+            [20, [["fleeting", 4]]],
+            [15, [["fleeting", 3]]],
+            [10, [["fleeting", 2]]],
+            5
+        ],
+        "style": ["rtl", "#8B2020", "#4caf6f"]
+      }
+    ]
+  }
+]

@@ -1,7 +1,20 @@
 [
-    {
+  {
+    "type": "stack",
+    "up": [
+      {
+        "id": "tripple_corpus",
+        "slots": [
+            ["corpus"],
+            ["corpus"],
+            ["corpus"]
+        ],
+        "reagents": [1],
+        "duration": 10,
+        "style": ["rtl", "#8B2020", "#4caf6f"]
+      },
+      {
         "id": "corpus_up_aspect",
-        "type": "top_stack",
         "slots": [
             ["corpus", 1],
             ["corpus"]
@@ -9,73 +22,74 @@
         "reagents": [1],
         "duration": 10,
         "style": ["rtl", "#8B2020", "#4caf6f"]
-    },
-    {
-        "id": "corpus_down_aspect",
-        "type": "bottom_stack",
-        "slots": [
-            ["corpus", 1],
-            ["corpus"]
-        ],
-        "reagents": [1],
-        "duration": 10,
-        "style": ["rtl", "#8B2020", "#4caf6f"]
-    },
-    {
+      },
+      {
         "id": "corpus_up",
-        "type": "top_stack",
         "slots": [
             ["corpus"],
             ["corpus"]
         ],
         "reagents": [1],
-        "products": { "root_panel": ["fatigue"] },
+        "products": { "inventory": { "root": ["fatigue"] } },
         "duration": 10,
         "style": ["rtl", "#8B2020", "#4caf6f"]
-    },
-    {
-        "id": "corpus_down",
-        "type": "bottom_stack",
-        "slots": [
-            ["corpus"],
-            ["corpus"]
-        ],
-        "reagents": [1],
-        "products": { "root_panel": ["corpus"] },
-        "duration": 10,
-        "style": ["rtl", "#8B2020", "#4caf6f"]
-    },
-    {
+      },
+      {
         "id": "woodcutting",
-        "type": "top_stack",
         "slots": [
             [["labor", 1], [], ["wood", 1]],
             ["corpus"]
         ],
         "reagents": [1],
         "products": {
-            "root_panel": ["fatigue"],
-            "actor_panel": [["log", [4, 1], "vigor"]]
+          "inventory": {
+            "root": ["fatigue"],
+            "actor": [["log", [4, 1], "vigor"]]
+          }
         },
         "duration": 30,
         "style": ["ltr", "#ecd6aa", "#9b927d"]
-    },
-    {
+      }
+    ],
+    "down": [
+      {
+        "id": "corpus_down_aspect",
+        "slots": [
+            ["corpus", 1],
+            ["corpus"]
+        ],
+        "reagents": [1],
+        "duration": 10,
+        "style": ["rtl", "#8B2020", "#4caf6f"]
+      },
+      {
+        "id": "corpus_down",
+        "slots": [
+            ["corpus"],
+            ["corpus"]
+        ],
+        "reagents": [1],
+        "products": { "inventory": { "root": ["corpus"] } },
+        "duration": 10,
+        "style": ["rtl", "#8B2020", "#4caf6f"]
+      }
+    ]
+  },
+  {
+    "type": "on_create",
+    "self": [
+      {
         "id": "fatigue",
-        "type": "on_create",
         "root": ["fatigue"],
-        "reagents": [0],
-        "products": {
-            "actor_panel": ["corpus"]
-        },
+        "reagents": ["root"],
+        "products": { "inventory": { "actor": ["corpus"] } },
         "duration": 30,
         "style": ["rtl", "#9b927d", "#ecd6aa"]
-    },
-    {
+      },
+      {
         "id": "fleeting",
-        "type": "on_create",
         "root": [["fleeting", 1]],
-        "reagents": [0],
+        "reagents": ["root"],
         "duration": 
         [
             [20, [["fleeting", 4]]],
@@ -84,5 +98,26 @@
             5
         ],
         "style": ["rtl", "#8B2020", "#4caf6f"]
-    }
+      },
+      {
+        "id": "despair",
+        "hex": ["despair"],
+        "magnetic": {
+          "type": "stack",
+          "up": [
+            {
+              "hex": ["despair"],
+              "root": ["dread"],
+              "reagents": ["hex", "root"],
+              "products": { "inventory": { "hex": ["dread"] } },
+              "duration": 5,
+              "style": ["cw", "#ecd6aa", "#9b927d"]
+            }
+          ]
+        },
+        "interval": 10,
+        "style": ["rtl", "#8B2020", "#4caf6f"]
+      }
+    ]
+  }
 ]

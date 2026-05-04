@@ -3,14 +3,18 @@
 gen-ids.py — Generate stable ID mappings for recipes and cards.
 
 Produces:
-  recipes/id.json  { "<recipe-id>": <stable-int>, ... }
+  recipes/id.json  { "<type>": { "<category>": { "<recipe-id>": <stable-int>, ... } } }
   cards/id.json    { "<card_type>": { "<category>": { "<key>": <definition_id>, ... } } }
 
 Both recipe and card IDs are assigned once and never reassigned. Adding or
 reordering entries does not change existing IDs. Removed entries are kept as
 reserved tombstones so their IDs are never recycled.
 
-Card definition_ids are u8 (1–255) scoped per card_type; 0 is reserved as
+Recipe IDs are scoped per (type, category): stack/up, stack/down, on_create/self each
+have their own counter starting at 1. Duplicate recipe ids across any type/category
+are an error.
+
+Card definition_ids are u8 (1–255) scoped per (card_type, category); 0 is reserved as
 sentinel. The server combines a card's definition_id with its bucket's type
 and category at build time to produce the packed_definition wire format.
 
@@ -27,78 +31,112 @@ def load_json(path: Path):
         return json.load(f)
 
 
-def save_json(path: Path, data: dict):
-    sorted_data = dict(sorted(data.items(), key=lambda kv: kv[1]))
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(sorted_data, f, indent=2)
-        f.write("\n")
-
-
 def next_id(existing: dict) -> int:
     return max(existing.values(), default=0) + 1
 
 
 # ── Recipes ────────────────────────────────────────────────────────────────────
 
+BUCKET_LISTS = {
+    "stack":     ["up", "down"],
+    "on_create": ["self"],
+}
+
+
 def gen_recipe_ids(data_dir: Path) -> bool:
     recipes_dir = data_dir / "recipes"
     id_path = recipes_dir / "id.json"
 
-    existing: dict = load_json(id_path) if id_path.exists() else {}
+    raw = load_json(id_path) if id_path.exists() else {}
+    # Detect old flat format { "recipe_id": int } and discard it.
+    if raw and any(isinstance(v, int) for v in raw.values()):
+        print("  NOTE: recipes/id.json is in old flat format — resetting to nested format")
+        raw = {}
+    existing: dict = raw
 
-    # Collect all recipe ids in file order, detect duplicates.
-    seen: dict[str, str] = {}   # recipe_id -> source filename
-    ordered: list[str] = []
+    by_type_cat: dict[tuple[str, str], list[str]] = {}
+    all_ids: dict[str, tuple[str, str]] = {}  # id -> (type, category) for duplicate check
     errors: list[str] = []
 
     for recipe_file in sorted(recipes_dir.glob("*.json")):
         if recipe_file.name == "id.json":
             continue
         try:
-            recipes = load_json(recipe_file)
+            buckets = load_json(recipe_file)
         except json.JSONDecodeError as e:
             errors.append(f"{recipe_file.name}: JSON parse error: {e}")
             continue
-        if not isinstance(recipes, list):
+        if not isinstance(buckets, list):
             errors.append(f"{recipe_file.name}: expected a top-level array")
             continue
-        for recipe in recipes:
-            rid = recipe.get("id")
-            if not rid:
-                errors.append(f"{recipe_file.name}: recipe missing 'id' field: {recipe!r}")
+        for bucket in buckets:
+            btype = bucket.get("type")
+            if btype not in BUCKET_LISTS:
+                errors.append(f"{recipe_file.name}: unknown bucket type {btype!r}")
                 continue
-            if rid in seen:
-                errors.append(
-                    f"Duplicate recipe id '{rid}' in {recipe_file.name}"
-                    f" (first seen in {seen[rid]})"
-                )
-            else:
-                seen[rid] = recipe_file.name
-                ordered.append(rid)
+            for list_key in BUCKET_LISTS[btype]:
+                entries = bucket.get(list_key, [])
+                if not isinstance(entries, list):
+                    errors.append(f"{recipe_file.name}: '{btype}.{list_key}' is not an array")
+                    continue
+                for recipe in entries:
+                    rid = recipe.get("id")
+                    if not rid:
+                        errors.append(f"{recipe_file.name}: recipe missing 'id' field: {recipe!r}")
+                        continue
+                    if rid in all_ids:
+                        prev = all_ids[rid]
+                        errors.append(
+                            f"Duplicate recipe id '{rid}' in {recipe_file.name}"
+                            f" (first seen under '{prev[0]}/{prev[1]}')"
+                        )
+                    else:
+                        all_ids[rid] = (btype, list_key)
+                        by_type_cat.setdefault((btype, list_key), []).append(rid)
 
     if errors:
         for e in errors:
             print(f"  ERROR: {e}", file=sys.stderr)
         return False
 
-    result: dict = dict(existing)
-    nid = next_id(result)
-    added: list[tuple[str, int]] = []
+    result: dict = {}
+    n_active = n_added = n_removed = 0
 
-    for rid in ordered:
-        if rid not in result:
-            result[rid] = nid
-            added.append((rid, nid))
-            nid += 1
+    for (type_name, category_name) in sorted(by_type_cat):
+        ids = by_type_cat[(type_name, category_name)]
+        cat_existing = existing.get(type_name, {}).get(category_name, {})
+        cat_result = dict(cat_existing)
+        nid = next_id(cat_result)
 
-    removed = [k for k in existing if k not in seen]
-    for r in removed:
-        print(f"  WARNING: recipe '{r}' (id={existing[r]}) no longer in source — ID reserved")
+        for rid in ids:
+            if rid not in cat_result:
+                cat_result[rid] = nid
+                print(f"    + {type_name}/{category_name}/{rid} = {nid}")
+                n_added += 1
+                nid += 1
 
-    save_json(id_path, result)
-    print(f"  {len(seen)} active, {len(added)} new, {len(removed)} removed")
-    for rid, i in added:
-        print(f"    + {rid} = {i}")
+        removed = [k for k in cat_existing if k not in set(ids)]
+        for r in removed:
+            print(f"  WARNING: '{type_name}/{category_name}/{r}' (id={cat_existing[r]}) no longer in source — ID reserved")
+        n_removed += len(removed)
+        n_active += len(ids)
+
+        result.setdefault(type_name, {})[category_name] = dict(
+            sorted(cat_result.items(), key=lambda kv: kv[1])
+        )
+
+    # Preserve tombstoned types/categories entirely.
+    for type_name, cats in existing.items():
+        for category_name, entries in cats.items():
+            if type_name not in result or category_name not in result.get(type_name, {}):
+                print(f"  WARNING: '{type_name}/{category_name}' no longer in source — IDs reserved")
+                result.setdefault(type_name, {})[category_name] = entries
+
+    with open(id_path, "w", encoding="utf-8") as f:
+        json.dump(result, f, indent=2)
+        f.write("\n")
+
+    print(f"  {n_active} active, {n_added} new, {n_removed} removed")
     return True
 
 

@@ -1,7 +1,21 @@
 {
-  "_comment": "Server bootstrap seed data. Cards reference definitions by their string id (matches data/cards/*.json). Spawn semantics mirror debug_spawn: panel placement by default; world placement when q/r/layer is set; stacked_on attaches the card UP onto the parent. World entities use z=32 (WORLD_LAYER_GROUND); panel cards omit z. All non-soul cards spawn with CARD_FLAG_STACKABLE; soul cards get CARD_FLAG_POSITION_HOLD via upsert_player.",
+  "_comment": "Server bootstrap seed data. card_type values follow data/card_types.json: requisites=0, revery=2, discipline=4, faculty=5, soul=6, floor=7.",
 
   "player": [
-    { "name": "player1", "id": "human", "q": 0, "r": 0, "z": 32 }
+    {
+      "player_id": 1,
+      "name": "player1",
+      "name_normalized": "player1",
+      "layer": 64,
+      "macro_zone": 0,
+      "micro_zone": 0,
+      "micro_location": 0
+    }
+  ],
+  "card": [ "corpus", "corpus", "corpus", "despair", "dread" ],
+  "zones": [
+    { "zone_q":  0, "zone_r":  0, "layer": 64, "card_type": 7, "category": 0, "t0": 72340172838076673, "t1": 72340172838076673, "t2": 72340172838076673, "t3": 72340172838076673, "t4": 72340172838076673, "t5": 72340172838076673, "t6": 72340172838076673, "t7": 72340172838076673 },
+    { "zone_q": -1, "zone_r":  0, "layer": 64, "card_type": 7, "category": 0, "t0": 72340172838076673, "t1": 72340172838076673, "t2": 72340172838076673, "t3": 72340172838076673, "t4": 72340172838076673, "t5": 72340172838076673, "t6": 72340172838076673, "t7": 72340172838076673 },
+    { "zone_q":  0, "zone_r": -1, "layer": 64, "card_type": 7, "category": 0, "t0": 72340172838076673, "t1": 72340172838076673, "t2": 72340172838076673, "t3": 72340172838076673, "t4": 72340172838076673, "t5": 72340172838076673, "t6": 72340172838076673, "t7": 72340172838076673 }
   ]
 }

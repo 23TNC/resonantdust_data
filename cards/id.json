@@ -6,6 +6,11 @@
       "study": 3
     }
   },
+  "event": {
+    "default": {
+      "despair": 1
+    }
+  },
   "faculty": {
     "default": {
       "corpus": 1,
@@ -23,7 +28,8 @@
   },
   "revery": {
     "default": {
-      "soul": 1
+      "soul": 1,
+      "dread": 2
     }
   },
   "soul": {
